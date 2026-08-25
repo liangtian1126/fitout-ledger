@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>装修全流程记账管控</title>
+<style>
+:root{
+  --bg:#f4f6fa; --panel:#ffffff; --fg:#1c2330; --muted:#8a93a3; --line:#e9edf3;
+  --accent:#3b6ef5; --accent-soft:#eaf0ff; --green:#13a86a; --green-soft:#e7f6ef;
+  --red:#e5484d; --red-soft:#fdecec; --amber:#e0a106; --amber-soft:#fdf4e0;
+  --radius:16px; --shadow:0 6px 24px rgba(20,30,60,.08); --side:248px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--fg);line-height:1.55;font-size:14px}
+button{font-family:inherit;cursor:pointer;border:none;background:none}
+
+/* ===== 侧边栏 ===== */
+.sidebar{position:fixed;top:0;left:0;width:var(--side);height:100vh;background:linear-gradient(180deg,#1c2540,#222c4d);color:#eef2fb;display:flex;flex-direction:column;padding:22px 14px;z-index:20;transition:transform .25s ease}
+.sidebar.hide{transform:translateX(-100%)}
+.topbar{display:none;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(180deg,#1c2540,#222c4d);color:#eef2fb;position:sticky;top:0;z-index:30}
+.topbar .menu-btn{cursor:pointer;font-size:20px;line-height:1;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.07)}
+.topbar .tb-title{font-weight:700;font-size:15px}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 6px 18px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:10px}
+.brand .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(135deg,#3b6ef5,#13a86a);display:flex;align-items:center;justify-content:center;font-size:18px}
+.brand h1{font-size:15px;font-weight:700;letter-spacing:.5px}
+.bake-btn{display:block;width:100%;margin-top:10px;font-size:12.5px;padding:9px 10px;border-radius:9px;background:rgba(255,255,255,.08);color:#eef2fb;font-weight:600;cursor:pointer;border:none;text-align:left}
+.bake-btn:hover{background:rgba(255,255,255,.15)}
+.brand small{display:block;font-size:11px;color:#aab4d4;font-weight:400}
+.nav{display:flex;flex-direction:column;gap:4px;flex:1;overflow:auto}
+.nav-item{display:flex;align-items:center;gap:11px;padding:11px 13px;border-radius:10px;color:#cdd5ea;font-size:13.5px;font-weight:500;transition:.15s;cursor:pointer;user-select:none}
+.nav-item:hover{background:rgba(255,255,255,.07)}
+.nav-item.active{background:linear-gradient(90deg,rgba(59,110,245,.35),rgba(59,110,245,.12));color:#fff;box-shadow:inset 3px 0 0 var(--accent)}
+.nav-item .ic{font-size:16px;width:20px;text-align:center}
+.side-foot{padding-top:12px;border-top:1px solid rgba(255,255,255,.08);font-size:11px;color:#8b95b5}
+.save-hint{display:flex;align-items:center;gap:7px;color:#9fe6c4;font-weight:600}
+.save-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(19,168,106,.25)}
+
+/* ===== 主区域 ===== */
+main{margin-left:var(--side);padding:30px 40px;min-height:100vh}
+.section{display:none;animation:fade .3s}
+.section.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.sec-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+.sec-title{font-size:22px;font-weight:800;letter-spacing:.5px}
+.sec-sub{color:var(--muted);font-size:13px}
+.crumbs{font-size:12px;color:var(--muted);margin-bottom:22px}
+.crumbs b{color:var(--accent)}
+
+/* ===== 仪表盘卡片 ===== */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin-bottom:8px}
+.card{background:var(--panel);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow);border:1px solid var(--line)}
+.card-label{font-size:12.5px;color:var(--muted);margin-bottom:8px;font-weight:600}
+.card-num{font-size:26px;font-weight:800;letter-spacing:-.5px}
+.card-num.warn{color:var(--red)}
+.card-num.ok{color:var(--green)}
+.card-input{width:100%;font-size:26px;font-weight:800;letter-spacing:-.5px;border:none;background:transparent;color:var(--fg);outline:none;font-family:inherit;margin-top:2px}
+.card.clickable{cursor:pointer;transition:.15s}
+.card.clickable:hover{background:var(--accent-soft)}
+.card.clickable .jump{font-size:11px;color:var(--accent);font-weight:500;margin-left:4px}
+.sec-ic{display:flex;align-items:center;gap:10px;color:var(--fg)}
+.sec-ic svg{flex:none;color:var(--accent)}
+.card-sub{font-size:11.5px;color:var(--muted);margin-top:6px}
+.donut-box{display:flex;justify-content:center;align-items:center;margin:8px 0}
+.donut-box svg{width:150px;height:150px}
+.donut-section{grid-column:1/-1;margin-top:4px;display:flex;flex-direction:column;align-items:center}
+.donut-title{font-size:14px;font-weight:700;color:var(--ink);margin:6px 0 2px;text-align:center}
+.donut-grid{display:flex;gap:20px;align-items:center;justify-content:center;flex-wrap:wrap}
+.donut-legend{display:flex;flex-direction:column;gap:8px;font-size:13px;min-width:190px}\n.donut-refresh{margin:0 auto;padding:6px 14px;border:none;border-radius:8px;background:linear-gradient(120deg,#3b6ef5,#37b24d);color:#fff;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(59,110,245,.25)}\n.donut-refresh:hover{filter:brightness(1.06)}
+.legend-row{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-radius:9px;border:1px solid var(--line)}
+.legend-dot{width:13px;height:13px;border-radius:50%;display:inline-block;flex:none}
+.legend-name{font-weight:700;font-size:13px}
+.legend-amt{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600}
+.legend-pct{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+.cat-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:6px}
+.cat-card{background:var(--panel);border-radius:var(--radius);padding:14px 8px;text-align:center;cursor:pointer;box-shadow:var(--shadow);border:1px solid var(--line);transition:.15s}
+.cat-card:hover{background:var(--accent-soft)}
+.cat-name{font-size:12px;color:var(--muted);margin-bottom:8px;font-weight:600}
+.tool-row{display:flex;gap:8px;margin-top:12px}
+.tool-btn{padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:var(--accent);color:#fff;font-weight:600;font-size:12.5px;cursor:pointer;font-family:inherit}
+.tool-btn:hover{filter:brightness(1.06)}
+@media(max-width:768px){.cat-cards{grid-template-columns:repeat(2,1fr)}}
+
+/* ===== 表格 ===== */
+.tbl-wrap{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--line);overflow:auto;margin-top:6px}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{background:#f7f9fc;color:#5b6b8c;font-weight:700;text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);font-size:12.5px}
+.tbl td{padding:7px 11px;border-bottom:1px solid var(--line)}
+.tbl tr:hover td{background:#fafbfe}
+.tbl input,.tbl select{width:100%;border:1px solid var(--line);border-radius:7px;padding:7px 9px;font-size:13px;font-family:inherit;color:var(--fg);background:#fff;transition:.12s}
+.tbl select{min-width:86px}
+.tbl td:first-child{min-width:96px}
+.tbl input:focus,.tbl select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.tbl input[type=number]{text-align:right}
+.del{color:var(--red);font-size:13px;padding:5px 9px;border-radius:7px;background:var(--red-soft);font-weight:600}
+.del:hover{background:#fbdada}
+.add{margin:14px 2px 4px;display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;font-size:13px;box-shadow:0 4px 14px rgba(59,110,245,.3)}
+.add:hover{filter:brightness(1.06)}
+.pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11.5px;font-weight:700}
+.pill-u{background:var(--amber-soft);color:#9a6f00}
+.pill-d{background:var(--accent-soft);color:var(--accent)}
+.pill-a{background:var(--green-soft);color:var(--green)}
+.pill-no{background:#eef0f4;color:#9aa1ad}
+.pill-yes{background:var(--green-soft);color:var(--green)}
+.ledger-grid{display:grid;grid-template-columns:1fr;gap:18px}
+.ledger-block{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--line);padding:16px 18px}
+.ledger-block h3{font-size:15px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.ledger-block .mini{font-size:12px;color:var(--muted);font-weight:400}
+@media(max-width:900px){.ledger-grid{grid-template-columns:1fr}}
+@media(max-width:768px){
+  .sidebar{width:84%;max-width:300px}
+  #main{margin-left:0;padding:16px 14px}
+  .topbar{display:flex}
+  .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .sec-title{font-size:18px}
+  .cards{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+  .brand small{display:none}
+}
+.sidebar.hide{transform:translateX(-100%)}
+.foot-note{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:12px;text-align:center}
+.sync-btn{margin-left:auto;background:#3b6ef5;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+.sync-btn:active{transform:scale(.96)}
+.sync-hint{margin-left:8px;font-size:12px;color:#8a93a8}
+</style>
+</head>
+<body>
+
+<div class="topbar"><button class="menu-btn" id="menuBtn" aria-label="展开菜单">☰</button><span class="tb-title">装修记账管控</span><button class="sync-btn" id="syncBtn" onclick="syncNow()">☁ 同步</button><span id="syncHint" class="sync-hint"></span></div>
+
+<aside class="sidebar">
+  <div class="brand">
+    <div class="logo">🏠</div>
+    <div><h1>装修记账管控</h1><small>全流程 · 实时联动 · 本地保存</small></div>
+    </div>
+  </div>
+  <nav class="nav" id="nav"></nav>
+  <div class="side-foot">
+    <div class="save-hint"><span class="save-dot"></span> 数据已自动保存至本机</div>
+  </div>
+</aside>
+
+<main id="main">
+  <!-- 仪表盘 -->
+  <section class="section active" id="sec-dashboard">
+    <div class="sec-head">
+      <div><div class="sec-title">📈 总览仪表盘</div><div class="sec-sub">预算 home · 实时联动所有板块</div></div>
+    </div>
+    <div class="crumbs">当前位置：<b>总览仪表盘</b> · 所有数据自动同步</div>
+    <div class="cards" id="dash-cards"></div>
+  </section>
+
+  <!-- 支出记账 -->
+  <section class="section" id="sec-expense"></section>
+  <!-- 材料采购 -->
+  <section class="section" id="sec-purchase"></section>
+  <!-- 工期进度 -->
+  <section class="section" id="sec-schedule"></section>
+  <!-- 材料比价 -->
+  <section class="section" id="sec-compare"></section>
+  <!-- 施工验收 -->
+  <section class="section" id="sec-accept"></section>
+  <!-- 装修辅助台账 -->
+  <section class="section" id="sec-ledger"></section>
+</main>
+
+<script>
+/* ============ 数据模型 ============ */
+const SCHEMAS = {
+  expense:[
+    {k:'date',label:'消费日期',type:'date'},
+    {k:'cat',label:'消费分类',type:'select',opts:['硬装','主材','软装','家电']},
+    {k:'proj',label:'装修项目',type:'text'},
+    {k:'spec',label:'材料/施工规格',type:'text'},
+    {k:'shop',label:'合作商家',type:'text'},
+    {k:'qty',label:'购买数量',type:'number'},
+    {k:'price',label:'单品单价',type:'number'},
+    {k:'amount',label:'实际消费金额',type:'number'},
+    {k:'pay',label:'付款方式',type:'text'},
+    {k:'tail',label:'是否尾款',type:'select',opts:['否','是']},
+    {k:'note',label:'消费备注',type:'text'}
+  ],
+  purchase:[
+    {k:'cat',label:'采购分类',type:'text'},
+    {k:'name',label:'物品名称',type:'text'},
+    {k:'spec',label:'规格型号',type:'text'},
+    {k:'est',label:'预估价格',type:'number'},
+    {k:'act',label:'实际花费',type:'number'},
+    {k:'shop',label:'采购商家',type:'text'},
+    {k:'status',label:'采购状态',type:'select',opts:['未采购','已下单','已到货']},
+    {k:'arrive',label:'到货情况',type:'text'},
+    {k:'note',label:'备注',type:'text'}
+  ],
+  schedule:[
+    {k:'stage',label:'施工阶段',type:'text'},
+    {k:'pstart',label:'计划开工时间',type:'date'},
+    {k:'pend',label:'计划完工时间',type:'date'},
+    {k:'astart',label:'实际开工时间',type:'date'},
+    {k:'aend',label:'实际完工时间',type:'date'},
+    {k:'owner',label:'施工负责人',type:'text'},
+    {k:'status',label:'施工状态',type:'select',opts:['未开始','进行中','已完成','延期']},
+    {k:'todo',label:'待办事项',type:'text'},
+    {k:'risk',label:'施工风险记录',type:'text'}
+  ],
+  compare:[
+    {k:'proj',label:'对比项目',type:'text'},
+    {k:'shops',label:'多家商家报价',type:'text'},
+    {k:'inc',label:'包含服务内容',type:'text'},
+    {k:'exc',label:'不含服务内容',type:'text'},
+    {k:'pros',label:'产品优缺点',type:'text'},
+    {k:'pick',label:'最终选择商家',type:'text'},
+    {k:'note',label:'备注',type:'text'}
+  ],
+  accept:[
+    {k:'node',label:'验收节点',type:'text'},
+    {k:'check',label:'验收检查项目',type:'text'},
+    {k:'done',label:'是否完成验收',type:'select',opts:['否','是']},
+    {k:'issue',label:'验收问题记录',type:'text'},
+    {k:'fix',label:'整改完成情况',type:'text'},
+    {k:'after',label:'售后备注',type:'text'}
+  ],
+  ledger_pay:[
+    {k:'type',label:'款项类型',type:'text'},
+    {k:'proj',label:'关联项目',type:'text'},
+    {k:'plan',label:'计划金额',type:'number'},
+    {k:'paid',label:'实付金额',type:'number'},
+    {k:'date',label:'付款日期',type:'date'},
+    {k:'pay',label:'付款方式',type:'text'},
+    {k:'note',label:'备注',type:'text'}
+  ],
+  ledger_invoice:[
+    {k:'type',k:'票据类型',type:'text'},
+    {k:'proj',label:'开票项目',type:'text'},
+    {k:'amt',label:'金额',type:'number'},
+    {k:'date',label:'开票日期',type:'date'},
+    {k:'no',label:'发票号码',type:'text'},
+    {k:'status',label:'归档状态',type:'text'}
+  ],
+  ledger_loss:[
+    {k:'name',label:'材料名称',type:'text'},
+    {k:'need',label:'理论用量',type:'number'},
+    {k:'used',label:'实际用量',type:'number'},
+    {k:'rate',label:'损耗率',type:'number'},
+    {k:'note',label:'备注',type:'text'}
+  ],
+  ledger_hardware:[
+    {k:'name',label:'配件名称',type:'text'},
+    {k:'spec',label:'规格',type:'text'},
+    {k:'price',label:'单价',type:'number'},
+    {k:'qty',label:'数量',type:'number'},
+    {k:'sum',label:'小计',type:'number'},
+    {k:'note',label:'备注',type:'text'}
+  ],
+  ledger_loan:[
+    {k:'from',label:'借款方',type:'text'},
+    {k:'amt',label:'借款金额',type:'number'},
+    {k:'date',label:'借款日期',type:'date'},
+    {k:'back',label:'约定还款',type:'text'},
+    {k:'status',label:'状态',type:'text'}
+  ],
+  ledger_memo:[
+    {k:'who',label:'沟通对象',type:'text'},
+    {k:'text',label:'沟通内容',type:'text'},
+    {k:'date',label:'记录时间',type:'date'},
+    {k:'note',label:'备注',type:'text'}
+  ]
+};
+
+const SEED = {
+  budget: 100000,
+  expense:[
+    {date:'2026-07-01',cat:'硬装',proj:'水电改造',spec:'PPR 6分管',shop:'城东建材',qty:1,price:8500,amount:8500,pay:'银行卡',tail:'否',note:'首期款'},
+    {date:'2026-07-08',cat:'主材',proj:'瓷砖铺贴',spec:'800×800 玻化砖',shop:'XX陶瓷',qty:60,price:95,amount:5700,tail:'否',pay:'微信',note:'客厅餐厅'},
+    {date:'2026-07-15',cat:'软装',proj:'全屋定制柜',spec:'多层实木',shop:'尚品宅配',qty:1,price:48000,amount:48000,tail:'是',pay:'转账',note:'尾款结清'},
+ {date:'2026-07-22',cat:'家电',proj:'中央空调',spec:'一拖四',shop:'格力专卖',qty:1,price:26000,amount:26000,tail:'否',pay:'刷卡',note:'中期款'}
+  ],
+  purchase:[
+    {cat:'主材',name:'实木地板',spec:'橡木 910×125',est:12000,act:11800,shop:'大自然',status:'已下单',arrive:'7-20 到货',note:'客厅用'},
+    {cat:'主材',name:'乳胶漆',spec:'立邦 净味',est:2400,act:2350,shop:'多乐士',status:'已到货',arrive:'已签收',note:''},
+    {cat:'软装',name:'窗帘布艺',spec:'雪尼尔 遮光',est:3600,act:0,shop:'尚帘',status:'未采购',arrive:'—',note:'待定'}
+  ],
+  schedule:[
+    {stage:'拆改阶段',pstart:'2026-07-01',pend:'2026-07-05',astart:'2026-07-09',aend:'2026-07-16',owner:'工长老周',status:'已完成',todo:'垃圾清运、保护',risk:'无'},
+    {stage:'水电阶段',pstart:'2026-07-06',pend:'2026-07-15',astart:'2026-07-09',aend:'2026-07-16',owner:'水电李师傅',status:'进行中',todo:'打压测试、隐蔽验收',risk:'局部墙面需修补'},
+    {stage:'木工阶段',pstart:'2026-07-18',pend:'2026-08-02',astart:'',aend:'',owner:'木工张队',status:'未开始',todo:'吊顶、背景墙',risk:''}
+  ],
+  compare:[
+    {proj:'全屋瓷砖',shops:'A店¥8200 / B店¥7600 / C店¥7900',inc:'包工包料、送货上门',exc:'不含美缝、不含踢脚线',pros:'C店性价比最高、口碑好',pick:'C店建材',note:'已下单'},
+    {proj:'乳胶漆',shops:'立邦¥2400 / 多乐士¥2350',inc:'免费调色、上门补货',exc:'不含墙面基层处理',pros:'多乐士环保等级更高',pick:'多乐士专营',note:''}
+  ],
+  accept:[
+    {node:'水电隐蔽验收',check:'管路打压、走向复核',done:'否',issue:'',fix:'',after:'待业主到场'},
+    {node:'瓷砖空鼓验收',check:'空鼓率、平整度',done:'否',issue:'',fix:'',after:''},
+    {node:'竣工总验收',check:'全屋项目核对',done:'否',issue:'',fix:'',after:''}
+  ],
+  ledger_pay:[
+    {type:'定金',proj:'水电改造',plan:5000,paid:5000,date:'2026-07-01',pay:'转账',note:'签约即付'},
+    {type:'中期款',proj:'瓷砖铺贴',plan:4000,paid:4000,date:'2026-07-10',pay:'刷卡',note:''},
+    {type:'尾款',proj:'全屋定制',plan:20000,paid:20000,date:'2026-07-22',pay:'转账',note:'结清'},
+    {type:'定金',proj:'木工定制',plan:8000,paid:8000,date:'2026-07-25',pay:'转账',note:'签约即付'},
+    {type:'中期款',proj:'乳胶漆',plan:6000,paid:6000,date:'2026-07-28',pay:'刷卡',note:''},
+    {type:'尾款',proj:'整体橱柜',plan:12000,paid:12000,date:'2026-08-01',pay:'转账',note:'结清'}
+  ],
+  ledger_invoice:[
+    {type:'增值税专票',proj:'中央空调',amt:26000,date:'2026-07-22',no:'NO.442109',status:'已归档'},
+    {type:'普通发票',proj:'瓷砖铺贴',amt:5700,date:'2026-07-08',no:'NO.337820',status:'已归档'},
+    {type:'增值税专票',proj:'全屋定制',amt:48000,date:'2026-07-20',no:'NO.551203',status:'已归档'},
+    {type:'普通发票',proj:'木作定制',amt:15000,date:'2026-07-26',no:'NO.661880',status:'已归档'}
+  ],
+  ledger_loss:[
+    {name:'电线',need:300,used:312,rate:4,note:'正常损耗'},
+    {name:'水泥',need:120,used:128,rate:6.7,note:'运输破损'},
+    {name:'腻子',need:200,used:210,rate:5.2,note:'常规损耗'},
+    {name:'黄沙',need:180,used:188,rate:3.4,note:'运输损耗'},
+    {name:'瓷砖',need:600,used:585,rate:5.5,note:'切割损耗'}
+  ],
+  ledger_hardware:[
+    {name:'角阀',spec:'全铜 4分',price:18,qty:20,sum:360,note:'厨卫通用'},
+    {name:'地漏',spec:'不锈钢',price:35,qty:8,sum:280,note:'防臭型'},
+    {name:'软管',spec:'304不锈钢',price:9,qty:24,sum:216,note:'厨卫给水'},
+    {name:'生料带',spec:'聚四氟乙烯',price:3,qty:50,sum:150,note:'接口密封'},
+    {name:'膨胀螺丝',spec:'M8×80',price:0.6,qty:200,sum:120,note:'固定吊杆'}
+  ],
+  ledger_loan:[
+    {from:'装修贷-银行',amt:150000,date:'2026-07-01',back:'24期等额',status:'还款中'},
+    {from:'亲友借款',amt:50000,date:'2026-07-03',back:'年底结清',status:'待还'},
+    {from:'装修贷-公积金',amt:80000,date:'2026-07-05',back:'12期等额',status:'还款中'},
+    {from:'信用卡分期',amt:30000,date:'2026-07-15',back:'6期等额',status:'还款中'}
+  ],
+  ledger_memo:[
+    {who:'装修公司',text:'下周三进场水电',date:'2026-07-09',note:'已微信确认'},
+    {who:'瓷砖店',text:'样品已留,随时提货',date:'2026-07-12',note:''},
+    {who:'设计师',text:'效果图第二版已发',date:'2026-07-18',note:'待反馈'},
+    {who:'工长老周',text:'水电验收合格,可以贴砖',date:'2026-07-21',note:'现场确认'},
+    {who:'项目经理',text:'下周安排木工进场',date:'2026-07-24',note:''},
+    {who:'物业中心',text:'装修许可已办结',date:'2026-07-16',note:'可施工'}
+  ]
+};
+
+/* ============ 存取 ============ */
+const KEY='fitout_v1';
+function load(){try{const r=localStorage.getItem(KEY);const sig=localStorage.getItem(KEY+'_sig');if(r&&sig&&sig===JSON.stringify(SEED))return JSON.parse(r);}catch(e){}return null;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(DATA));localStorage.setItem(KEY+'_sig',JSON.stringify(SEED));}catch(e){} schedulePush();}
+let DATA = load() || JSON.parse(JSON.stringify(SEED));
+
+/* ============ 表构建 ============ */
+function blankRow(schema){
+  const o={};
+  schema.forEach(f=>{o[f.k]= f.type==='number'?0:(f.type==='select'?(f.opts?f.opts[0]:''):'');});
+  return o;
+}
+function cell(schema,f,r,i){
+  if(f.type==='select'){
+    return `<select data-cat="${f._cat}" data-i="${i}" data-f="${f.k}">${f.opts.map(o=>`<option ${o===r[f.k]?'selected':''}>${o}</option>`).join('')}</select>`;
+  }
+  if(f.k==='qty'||f.k==='price'){
+    return `<input data-cat="${f._cat}" data-i="${i}" data-f="${f.k}" type="${f.type}" value="${r[f.k]??''}" oninput="recalcAmount(this)">`;
+  }
+  if(f.k==='amount'){
+    return `<input data-cat="${f._cat}" data-i="${i}" data-f="${f.k}" type="${f.type}" value="${r[f.k]??''}">`;
+  }
+  return `<input data-cat="${f._cat}" data-i="${i}" data-f="${f.k}" type="${f.type}" value="${r[f.k]??''}">`;
+}
+function buildTable(catKey){
+  const schema=SCHEMAS[catKey];
+  schema.forEach(f=>f._cat=catKey);
+  const rows=DATA[catKey]||[];
+  const donutHtml=catKey==='expense'?`
+    <div class="donut-section">
+      <div class="donut-title">💸 各类目支出占比</div>
+      <div class="donut-grid">
+        <div class="donut-box"><svg id="donut" viewBox="0 0 120 120" width="150" height="150"></svg></div>
+        <div class="donut-legend" id="donut-legend"></div>
+      </div>
+    </div>`:'';
+  return `<div class="tbl-wrap">
+    <table class="tbl">
+      <thead><tr>${schema.map(f=>`<th>${f.label}</th>`).join('')}<th></th></tr></thead>
+      <tbody>
+        ${rows.map((r,i)=>`<tr>${schema.map(f=>{f._cat=catKey;return `<td>${cell(schema,f,r,i)}</td>`;}).join('')}<td><button class="del" onclick="delRow('${catKey}',${i})">✕</button></td></tr>`).join('')}
+      </tbody>
+    </table>
+    ${donutHtml}
+    <button class="add" onclick="addRow('${catKey}')">＋ 添加一行</button>
+  </div>`;
+}
+function mount(catKey){
+  const sec=document.getElementById('sec-'+catKey);
+  if(sec) sec.innerHTML=buildTable(catKey);
+  if(catKey==='expense') renderDonut();
+}
+
+/* ============ 增删行 ============ */
+function addRow(catKey){
+  const schema=SCHEMAS[catKey];
+  (DATA[catKey]=DATA[catKey]||[]).push(blankRow(schema));
+  mount(catKey); save(); updateDashboard();
+}
+function delRow(catKey,i){
+  if(DATA[catKey]&&DATA[catKey][i]!=null) DATA[catKey].splice(i,1);
+  mount(catKey); save(); updateDashboard();
+}
+
+/* ============ 仪表盘 ============ */
+function fmt(n){return (n||0).toLocaleString('zh-CN');}
+function recalcAmount(el){
+  const tr=el.closest('tr');
+  if(!tr) return;
+  const q=tr.querySelector('[data-f="qty"]');
+  const p=tr.querySelector('[data-f="price"]');
+  const a=tr.querySelector('[data-f="amount"]');
+  if(q&&p&&a){
+    const v=(+q.value||0)*(+p.value||0);
+    a.value=v;
+    const cat=a.dataset.cat, i=+a.dataset.i;
+    if(DATA[cat]&&DATA[cat][i]!=null){ DATA[cat][i].amount=v; updateDashboard(); }
+  }
+}
+function onBudget(v){
+  DATA.budget=+v||0;
+  save(); updateDashboard();
+}
+function renderDonut(){
+  const exp=(DATA.expense||[]).filter(e=>e.cat&&String(e.cat).trim());
+  const cats=[...new Set(exp.map(e=>e.cat))];
+  const colors=['#3b6ef5','#f5935b','#37b24d','#b05cf5','#e5484d','#13a86a','#8b5cf6','#f59e0b','#0ea5e9','#ef4444'];
+  const svg=document.getElementById('donut');
+  if(!svg) return;
+  const sums=cats.map(c=>exp.filter(e=>e.cat===c).reduce((s,e)=>s+(+e.amount||0),0));
+  const total=sums.reduce((a,b)=>a+b,0)||1;
+  const spentAll=exp.reduce((s,e)=>s+(+e.amount||0),0);
+  const pctBudget=DATA.budget?(spentAll/Math.max(DATA.budget,1)*100):0;
+  let html=''; let off=0; const R=42; const len=2*Math.PI*R;
+  cats.forEach((c,i)=>{
+    const frac=sums[i]/total; const dash=frac*len;
+    html+=`<circle cx="60" cy="60" r="${R}" fill="none" stroke="${colors[i%colors.length]}" stroke-width="13" stroke-dasharray="${dash} ${len-dash}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"/>`;
+    off+= dash;
+  });
+  html+=`<text x="60" y="54" text-anchor="middle" font-size="8" fill="#8a93a8">已用预算</text><text x="60" y="69" text-anchor="middle" font-size="11" font-weight="700" fill="#3b6ef5">${pctBudget.toFixed(1)}%</text>`;
+  svg.innerHTML=html;
+  const legend=document.getElementById('donut-legend');
+  if(legend){
+    legend.innerHTML=cats.map((c,i)=>`<div class="legend-row"><span class="legend-dot" style="background:${colors[i%colors.length]}"></span><b>${c}</b><span class="legend-amt" id="donut-amt-${i}">—</span><span class="legend-pct" id="donut-pct-${i}">—</span></div>`). join('');
+    cats.forEach((c,i)=>{ const el=document.getElementById('donut-amt-'+i),pc=document.getElementById('donut-pct-'+i); if(el) el.textContent='¥'+fmt(sums[i]); if(pc) pc.textContent=(sums[i]/total*100).toFixed(1)+'%'; });
+  }
+}
+  function onBudget(v){
+  DATA.budget=+v||0;
+  save(); updateDashboard();
+}
+function renderDonut(){
+  const exp=(DATA.expense||[]).filter(e=>e.cat&&String(e.cat).trim());
+  const cats=[...new Set(exp.map(e=>e.cat))];
+  const colors=['#3b6ef5','#f5935b','#37b24d','#b05cf5','#e5484d','#13a86a','#8b5cf6','#f59e0b','#0ea5e9','#ef4444'];
+  const svg=document.getElementById('donut');
+  if(!svg) return;
+  const sums=cats.map(c=>exp.filter(e=>e.cat===c).reduce((s,e)=>s+(+e.amount||0),0));
+  const total=sums.reduce((a,b)=>a+b,0)||1;
+  const spentAll=exp.reduce((s,e)=>s+(+e.amount||0),0);
+  const pctBudget=DATA.budget?(spentAll/Math.max(DATA.budget,1)*100):0;
+  let html=''; let off=0; const R=42; const len=2*Math.PI*R;
+  cats.forEach((c,i)=>{
+    const frac=sums[i]/total; const dash=frac*len;
+    html+=`<circle cx="60" cy="60" r="${R}" fill="none" stroke="${colors[i%colors.length]}" stroke-width="13" stroke-dasharray="${dash} ${len-dash}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"/>`;
+    off+= dash;
+  });
+  html+=`<text x="60" y="54" text-anchor="middle" font-size="8" fill="#8a93a8">已用预算</text><text x="60" y="69" text-anchor="middle" font-size="11" font-weight="700" fill="#3b6ef5">${pctBudget.toFixed(1)}%</text>`;
+  svg.innerHTML=html;
+  const legend=document.getElementById('donut-legend');
+  if(legend){
+    legend.innerHTML=cats.map((c,i)=>`<div class="legend-row"><span class="legend-dot" style="background:${colors[i%colors.length]}"></span><b>${c}</b><span class="legend-amt" id="donut-amt-${i}">—</span><span class="legend-pct" id="donut-pct-${i}">—</span></div>`). join('');
+    cats.forEach((c,i)=>{ const el=document.getElementById('donut-amt-'+i),pc=document.getElementById('donut-pct-'+i); if(el) el.textContent='¥'+fmt(sums[i]); if(pc) pc.textContent=(sums[i]/total*100).toFixed(1)+'%'; });
+  }
+}
+  function importData(){ document.getElementById('fileInput').click(); }
+function doImport(f){
+  if(!f) return;
+  const r=new FileReader();
+  r.onload=e=>{ try{ const d=JSON.parse(e.target.result); if(d&&typeof d==='object'){ Object.assign(DATA,d); save(); renderDashboard(); alert('导入成功,已合并到当前数据'); } }catch(err){ alert('文件格式不正确,无法导入'); } };
+  r.readAsText(f);
+}
+
+function updateDashboard(){
+  const spent=(DATA.expense||[]).reduce((s,r)=>s+(+r.amount||0),0);
+  const left=DATA.budget-spent;
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  const t=document.getElementById('d-total'); if(t) t.value=(DATA.budget||0);
+  set('d-spent','¥'+fmt(spent));
+  set('d-left','¥'+fmt(left));
+  const over=document.getElementById('d-over');
+  if(over) over.textContent= left<0 ? '⚠ 超支 ¥'+fmt(-left) : '✓ 正常';
+  over.className='card-num '+(left<0?'warn':'ok');
+  set('d-stages',(DATA.schedule||[]).length+' 个阶段');
+  set('d-unbuy',(DATA.purchase||[]).filter(p=>p.status==='未采购').length+' 项');
+  set('d-uncheck',(DATA.accept||[]).filter(a=>a.done==='否').length+' 项');
+  const cats=['硬装','主材','软装','家电'];
+  const catSum=cats.map(c=>(DATA.expense||[]).filter(e=>e.cat===c).reduce((s,e)=>s+(+e.amount||0),0));
+  set('d-cat-hard',fmt(catSum[0]));
+  set('d-cat-main',fmt(catSum[1]));
+  set('d-cat-soft',fmt(catSum[2]));
+  set('d-cat-app',fmt(catSum[3]));
+  renderDonut();
+}
+function renderDashboard(){
+  document.getElementById('dash-cards').innerHTML=`
+    <div class="card"><div class="card-label">💰 总装修预算</div><input class="card-input" id="d-total" type="number" value="${DATA.budget||0}" oninput="onBudget(this.value)"></div>
+    <div class="card clickable" onclick="showSec('expense')"><div class="card-label">💸 已消费金额 <span class="jump">· 点我看支出 →</span></div><div class="card-num" id="d-spent">—</div></div>
+    <div class="card clickable" onclick="showSec('expense')"><div class="card-label">📉 剩余预算 <span class="jump">· 点我看支出 →</span></div><div class="card-num" id="d-left">—</div></div>
+    <div class="card clickable" onclick="showSec('expense')"><div class="card-label">⚠️ 超支状态 <span class="jump">· 点我看支出 →</span></div><div class="card-num" id="d-over">—</div></div>
+    <div class="card clickable" onclick="showSec('schedule')"><div class="card-label">🛠️ 当前进度阶段 <span class="jump">· 点我看阶段 →</span></div><div class="card-num" id="d-stages">—</div></div>
+    <div class="card clickable" onclick="showSec('purchase')"><div class="card-label">🛒 未采购物品 <span class="jump">· 点我看采购 →</span></div><div class="card-num" id="Allocation d-unbuy">—</div></div>
+    <div class="card clickable" onclick="showSec('accept')"><div class="card-label">✅ 待验收项目 <span class="jump">· 点我看验收 →</span></div><div class="card-num" id="d-uncheck">—</div></div>
+    <div class="donut-section">
+      <div class="donut-title">💸 各类目支出占比</div>
+      <div class="donut-grid">
+        <div class="donut-box"><svg id="donut" viewBox="0 0 120 120" width="150" height="150"></svg></div>
+        <div class="donut-legend" id="donut-legend"></div>
+        </div>
+      </div>
+    </div>
+  `;
+  updateDashboard();
+  renderDonut();
+}
+
+/* ============ 导航 ============ */
+const NAV=[
+  {id:'dashboard',ic:'📈',label:'总览仪表盘'},
+  {id:'expense',ic:'🧾',label:'支出记账'},
+  {id:'purchase',ic:'🛒',label:'材料采购清单'},
+  {id:'schedule',ic:'🗓️',label:'工期进度管理'},
+  {id:'compare',ic:'⚖️',label:'材料比价记录'},
+  {id:'accept',ic:'✅', label:'施工验收清单'},
+  {id:'ledger',ic:'📎', label:'装修辅助台账'}
+];
+function buildNav(){
+  document.getElementById('nav').innerHTML=NAV.map(n=>`<div class="nav-item" data-sec="${n.id}"><span class="ic">${n.ic}</span>${n.label}</div>`).join('');
+}
+function bindNav(){
+  document.querySelectorAll('.nav-item').forEach(el=>{
+    el.addEventListener('click',()=>{showSec(el.dataset.sec);});
+  });
+}
+function showSec(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('sec-'+id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.querySelector('.nav-item[data-sec="'+id+'"]').classList.add('active');
+}
+
+/* ============ 各板块标题头 ============ */
+const TITLES={
+  expense:['🧾 支出记账','每笔花销逐格可改 · 实时计入总预算'],
+  purchase:['🛒 材料采购清单','物料跟踪 · 采购状态一目了然'],
+  schedule:['🗓️ 工期进度管理','计划与实际开工完工 · 负责人与状态'],
+  compare:['⚖️ 材料比价记录','货比三家 · 服务与优缺点对比'],
+  accept:['✅ 施工验收清单','节点把关 · 验收完成绿色标记'],
+  ledger:['📎 装修辅助台账','分期付款 / 票据 / 损耗 / 五金 / 借款 / 备忘']
+};
+const ICONS={
+  dashboard:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',  purchase:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 3v18" stroke-width="1.2"/></svg>',
+  schedule:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg>',
+  compare:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v18"/><path d="M4 8h16"/><path d="M4 8l-1 5h4z" stroke-width="1.4"/><path d="M20 8l-1 5h4z" stroke-width="1.4"/></svg>',
+  accept:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="4" rx="1"/><rect x="4" y="10" width="16" height="4" rx="1"/><rect x="4" y="16" width="16" height="4" rx="1"/><path d="M7 6l-2 2M7 12l-2 2M7 18l-2 2" stroke-width="1.4"/></svg>',
+  ledger:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="3" width="14" height="14" rx="1"/><path d="M9 21h10v-14"/></svg>'
+};
+function headHtml(id){
+  const t=TITLES[id];
+  return `<div class="sec-head"><div class="sec-ic">${ICONS[id]||''}<div><div class="sec-title">${t[0]}</div><div class="sec-sub">${t[1]}</div></div></div></div>`;
+}
+function mountEditable(id){
+  const sec=document.getElementById('sec-'+id);
+  if(!sec) return;
+  sec.innerHTML=headHtml(id)+buildTable(id);
+}
+
+/* ============ 台账 6 子表 ============ */
+const LEDGER_KEYS=['ledger_pay','ledger_invoice','ledger_loss','ledger_hardware','ledger_loan','ledger_memo'];
+const LEDGER_META={
+  ledger_pay:['💳 分期付款记录','定金 / 中期款 / 尾款'],
+  ledger_invoice:['🧾 票据发票归档','票据发票归档记录'],
+  ledger_loss:['📏 材料损耗统计','材料损耗统计'],
+  ledger_hardware:['🔩 五金配件明细','五金配件明细台账'],
+  ledger_loan:['💴 装修借款记录','装修借款记录'],
+  ledger_memo:['💬 商家 & 师傅沟通备忘','商家 & 师傅沟通备忘录']
+};
+function mountLedger(){
+  const sec=document.getElementById('sec-ledger');
+  if(!sec) return;
+  sec.innerHTML=`<div class="sec-head"><div><div class="sec-title">📎 装修辅助台账</div><div class="sec-sub">分期付款 / 票据 / 损耗 / 五金 / 借款 / 沟通备忘</div></div></div>
+  <div class="ledger-grid">
+    ${LEDGER_KEYS.map(k=>{
+      const m=LEDGER_META[k];
+      return `<div class="ledger-block"><h3>${m[0]} <span class="mini">${m[1]}</span></h3>${buildTable(k)}</div>`;
+    }).join('')}
+  </div>`;
+}
+
+/* ============ 输入代理(实时保存+联动) ============ */
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset&&t.dataset.cat){
+    const cat=t.dataset.cat,i=+t.dataset.i,f=t.dataset.f;
+    if(DATA[cat]&&DATA[cat][i]!=null){
+      DATA[cat][i][f]= t.type==='select' ? t.value : (t.type==='number'?(t.value===''?'':+t.value):t.value);
+      save(); updateDashboard();
+    }
+  }
+});
+
+/* ============ 初始化 ============ */
+
+const SYNC_GIST='6ec90ae887c42dc6e085cb889e1d97ee'; // 云端数据桶ID(非密钥,可公开)
+let _pushTimer=null, _syncTok=null;
+function getSyncToken(){ if(_syncTok) return _syncTok; const t=localStorage.getItem('fitout_sync_token'); if(t){_syncTok=t;} return t||''; }
+function setSyncHint(t){const e=document.getElementById('syncHint');if(e)e.textContent=t;}
+function refreshAll(){renderDashboard();['expense','purchase','schedule','compare','accept'].forEach(mountEditable);mountLedger();}
+async function pushCloud(){const tok=getSyncToken();if(!tok)return false;try{const body=JSON.stringify({files:{'fitout_data.json':{content:JSON.stringify(DATA)}}});const r=await fetch('https://api.github.com/gists/'+SYNC_GIST,{method:'PATCH',headers:{'Authorization':'Bearer '+tok,'Content-Type':'application/json'},body});return r.ok;}catch(e){return false;}}
+function schedulePush(){clearTimeout(_pushTimer);_pushTimer=setTimeout(()=>pushCloud(),800);}
+async function pullCloud(){const tok=getSyncToken();if(!tok){setSyncHint('点☁同步设置令牌');return false;}try{const r=await fetch('https://api.github.com/gists/'+SYNC_GIST,{headers:{'Authorization':'Bearer '+tok}});if(!r.ok)return false;const j=await r.json();const f=j.files&&j.files['fitout_data.json'];if(f&&f.content){const d=JSON.parse(f.content);if(d&&typeof d==='object'&&Object.keys(d).length){if(JSON.stringify(d)!==JSON.stringify(DATA)){DATA=d;save();if(document.activeElement&&document.activeElement.tagName==='INPUT'){setSyncHint('已更新(待刷新)');return true;}refreshAll();}setSyncHint('已同步');return true;}}}catch(e){}return false;}
+async function syncNow(){let tok=getSyncToken();if(!tok){tok=prompt('输入同步令牌(建议用仅 gist 权限的 GitHub token):');if(!tok){setSyncHint('未设置令牌');return;}tok=tok.trim();localStorage.setItem('fitout_sync_token',tok);_syncTok=tok;}setSyncHint('同步中…');const ok=await pullCloud();if(!ok){const p=await pushCloud();setSyncHint(p?'已上传':'同步失败');}else setSyncHint('已同步');}
+
+
+function init(){
+  buildNav(); bindNav(); renderDashboard();
+  ['expense','purchase','schedule','compare','accept'].forEach(mountEditable);
+  mountLedger();
+  document.querySelector('.nav-item[data-sec="dashboard"]').classList.add('active');
+  // 移动端：默认收起侧栏,点击汉堡展开
+  if(window.innerWidth<=768) document.querySelector('.sidebar').classList.add('hide');
+  document.getElementById('menuBtn').addEventListener('click',()=>document.querySelector('.sidebar').classList.toggle('hide'));
+  pullCloud().then(()=>pushCloud());
+  setInterval(pullCloud,30000);
+}
+init();
+</script>
+</body>
+</html>
